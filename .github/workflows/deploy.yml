@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     timeout-minutes: 30
@@ -18,9 +22,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: pcrockett/setup-fly@7316ac96e639a499255d54da54655df7f817fe0e  # v0.1.9
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d  # v5.2.9
       - name: flyctl deploy
+        env:
+          FLY_APP: ${{ secrets.FLY_APP }}
+          FLY_API_TOKEN: ${{ secrets.FLY_DEPLOY_TOKEN }}
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
         run: |
+          test "${HEALTHCHECK_URL:-}" = "" || curl "${HEALTHCHECK_URL}/start"
           STATUS="fail"
           for _ in 1 2; do
             if flyctl deploy \
@@ -34,6 +43,4 @@ jobs:
             fi
           done
           test "${STATUS}" == "success"
-        env:
-          FLY_APP: ${{ secrets.FLY_APP }}
-          FLY_API_TOKEN: ${{ secrets.FLY_DEPLOY_TOKEN }}
+          test "${HEALTHCHECK_URL:-}" = "" || curl "${HEALTHCHECK_URL}"
